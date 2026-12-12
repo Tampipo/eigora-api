@@ -424,6 +424,17 @@ class TestGasSweep:
             )
         )
 
+    @pytest.mark.parametrize("spin", [0.5, 1.5, 2.5])
+    def test_the_classical_limit_holds_for_every_spin(self, spin):
+        """
+        Well above the Fermi temperature the closed form must meet the exact
+        mu whatever the degeneracy 2s+1, which Tf has to carry.
+        """
+        point = _sweep_point((4.0, spin, 20, 12000.0, 2, 1, 4))
+        assert point["maxwell_boltzmann"] == pytest.approx(
+            point["chemical_potential_exact"], rel=0.05
+        )
+
     async def test_fractional_particle_counts_are_refused(self, async_client):
         async with async_client as c:
             resp = await c.post("/v1/statphys/gas-sweep", json={
