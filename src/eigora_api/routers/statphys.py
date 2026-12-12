@@ -203,7 +203,7 @@ def _box_orbitals(box_nm: float, particles: int, temperature: float, spin: float
         2.0 * math.pi / length
     ) ** 2
     fermi = (HBAR**2 / (2.0 * ELECTRON_MASS * BOLTZMANN)) * (
-        3.0 * math.pi**2 * particles / length**3
+        6.0 * math.pi**2 * particles / (multiplicity * length**3)
     ) ** (2.0 / 3.0)
     ceiling = fermi + 6.0 * temperature
     limit = max(
