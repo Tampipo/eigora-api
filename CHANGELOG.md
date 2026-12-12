@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.2.4](https://github.com/Tampipo/eigora-api/compare/v0.2.3...v0.2.4) (2026-12-12)
+
+
+### Bug Fixes
+
+* make the Fermi temperature depend on spin ([cfecc5e](https://github.com/Tampipo/eigora-api/commit/cfecc5e03ceaa30a20c88dafc1999f91649322b5))
+* pin eigora to v0.1.2 ([048700c](https://github.com/Tampipo/eigora-api/commit/048700cb5d7c36013362db90d5dd211de44b033d))
+
 ## [0.2.3](https://github.com/Tampipo/eigora-api/compare/v0.2.2...v0.2.3) (2026-11-01)
 
 
