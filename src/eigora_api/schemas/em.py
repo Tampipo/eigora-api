@@ -118,6 +118,136 @@ class WavesResponse(BaseModel):
     field: ComplexFieldSchema
 
 
+class ComplexSchema(BaseModel):
+    """The oscillation re cos(omega t) + im sin(omega t)."""
+
+    re: float
+    im: float
+
+
+class LightSchema(BaseModel):
+    """Light travelling along z: E_x = x and E_y = y exp(i delay)."""
+
+    x: float = Field(default=1.0, ge=0, le=1)
+    y: float = Field(default=0.0, ge=0, le=1)
+    delay: float = Field(default=0.0, description="of E_y after E_x, in radians")
+
+
+class ElementKind(str, Enum):
+    polariser = "polariser"
+    plate = "plate"
+
+
+class ElementSchema(BaseModel):
+    """A polariser, or a birefringent plate."""
+
+    kind: ElementKind
+    angle: float = Field(
+        description="of the polariser's axis or the plate's fast axis, from x towards y, in radians"
+    )
+    delay: float = Field(
+        default=math.pi / 2,
+        description="plates only: phase lag of the slow axis, in radians",
+    )
+
+
+class PolarisationRequest(BaseModel):
+    """Light through elements placed one after the other."""
+
+    light: LightSchema = LightSchema()
+    elements: list[ElementSchema] = Field(default=[], max_length=6)
+
+
+class StageSchema(BaseModel):
+    """The light between two elements."""
+
+    x: ComplexSchema
+    y: ComplexSchema
+    intensity: float = Field(description="|E_x|^2 + |E_y|^2")
+    left: float = Field(
+        description="intensity of its left circular part, counterclockwise for who receives it"
+    )
+    right: float
+
+
+class PolarisationResponse(BaseModel):
+    stages: list[StageSchema] = Field(
+        description="the incoming light, then the light behind each element"
+    )
+
+
+class RadiationRequest(BaseModel):
+    """
+    A wire along x with the same current everywhere, or a dipole when `length` is 0.
+
+    It is centred on the origin and seen in the half plane z >= 0. The field is
+    exp(ikr) / r far away on the z axis, whatever the length.
+    """
+
+    length: float = Field(default=0.0, ge=0, le=3, description="in wavelengths")
+    half_width: float = Field(default=5.0, ge=1, le=10)
+    depth: float = Field(default=8.0, ge=1, le=16)
+
+
+class RadiationPatternSchema(BaseModel):
+    """Light sent in each direction, 1 being the most a dipole sends."""
+
+    angle: list[float] = Field(description="from the z axis, in radians")
+    exact: list[float]
+    dipole: list[float] = Field(description="the same source taken as a single dipole")
+
+
+class RadiationProfileSchema(BaseModel):
+    """Amplitude of both fields on the z axis, closer to the source than the maps go."""
+
+    r: list[float]
+    electric: list[float]
+    magnetic: list[float]
+
+
+class RadiationResponse(BaseModel):
+    """
+    The fields in the plane that contains the wire, where A and E have no y
+    component and B has no other. They are infinite on the wire, and 0 here.
+    """
+
+    x: list[float]
+    z: list[float]
+    potential: ComplexFieldSchema = Field(description="omega A_x, of the same size as E far away")
+    electric_x: ComplexFieldSchema
+    electric_z: ComplexFieldSchema
+    magnetic: ComplexFieldSchema = Field(description="B_y")
+    gap: list[list[float]] = Field(
+        description="part of E that a plane wave moving away from the source, with the same B, "
+        "would not have: |E - B x u| / |E|"
+    )
+    ahead: RadiationProfileSchema
+    pattern: RadiationPatternSchema
+
+
+class LoopRequest(BaseModel):
+    """A rectangle in the (x, z) plane, near a dipole along x at the origin."""
+
+    x: float = Field(ge=-10, le=10, description="of its centre, in wavelengths")
+    z: float = Field(gt=0, le=20)
+    width: float = Field(gt=0, le=4, description="along z")
+    height: float = Field(gt=0, le=4, description="along x")
+
+    @model_validator(mode="after")
+    def clear_of_the_source(self) -> "LoopRequest":
+        if self.z - self.width / 2 < 0.1:
+            raise ValueError("the loop must stay at 0.1 wavelength or more from the plane z = 0")
+        return self
+
+
+class LoopResponse(BaseModel):
+    """Counterclockwise around the loop for who has z on the right and x upwards."""
+
+    flux: ComplexSchema = Field(description="of B through the loop, towards y")
+    potential: ComplexSchema = Field(description="circulation of A")
+    electric: ComplexSchema = Field(description="circulation of E")
+
+
 __all__ = [
     "ComplexFieldSchema",
     "Method",
@@ -127,4 +257,17 @@ __all__ = [
     "WaveSchema",
     "WavesRequest",
     "WavesResponse",
+    "ComplexSchema",
+    "LightSchema",
+    "ElementKind",
+    "ElementSchema",
+    "PolarisationRequest",
+    "StageSchema",
+    "PolarisationResponse",
+    "RadiationRequest",
+    "RadiationPatternSchema",
+    "RadiationProfileSchema",
+    "RadiationResponse",
+    "LoopRequest",
+    "LoopResponse",
 ]

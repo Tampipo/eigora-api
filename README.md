@@ -22,7 +22,8 @@ src/eigora_api/
   routers/
     qm.py              # /v1/qm/eigenstates, /v1/qm/separable-state,
                        # /v1/qm/single-atom-state (POST), /v1/qm/evolve (WebSocket)
-    em.py              # /v1/em/waves, /v1/em/propagation
+    em.py              # /v1/em/waves, /v1/em/propagation, /v1/em/polarisation,
+                       # /v1/em/radiation, /v1/em/loop
   schemas/
     qm.py, em.py       # Pydantic request/response models
   utils/
@@ -204,6 +205,62 @@ on `max_angle`. `spot` gives, for each z, the width around the axis that holds
 80% of the light, or null when it is wider than the window. `error` gives, for
 each z, how far an approximation is from the exact field: the largest gap in
 intensity, divided by the brightest point (null for `exact`).
+
+---
+
+### `POST /v1/em/polarisation`
+
+Light travelling along z, through polarisers and birefringent plates. Angles go
+from x towards y, in radians. `delay` is the phase lag of E_y for the light, and
+of the slow axis for a plate (a quarter wave by default).
+
+```json
+{
+  "light": { "x": 1, "y": 0, "delay": 0 },
+  "elements": [
+    { "kind": "plate", "angle": -0.785, "delay": 1.571 },
+    { "kind": "polariser", "angle": 0 }
+  ]
+}
+```
+
+**Response:** `stages`, the incoming light then the light behind each element.
+Each has its complex components `x` and `y`, its `intensity`, and the parts of
+it that are `left` and `right` circular. Left is counterclockwise for who
+receives the light.
+
+---
+
+### `POST /v1/em/radiation`
+
+Vector potential and fields around a wire along x that carries the same current
+everywhere, or around a dipole when `length` is 0. Lengths are in wavelengths.
+
+```json
+{ "length": 1.0, "half_width": 2.5, "depth": 8 }
+```
+
+**Response:** complex maps on `x` and `z` of `potential` (ω A_x), `electric_x`,
+`electric_z` and `magnetic` (B_y), and `gap`, how far the field is from the one
+of a plane wave. `ahead` gives the amplitude of E and B on the z axis, down to
+0.02 wavelength from the source. `pattern` gives the light sent far away in each
+direction, `exact` and for a single `dipole`. The unit is such that |E| = 1 / r
+far away on the z axis.
+
+---
+
+### `POST /v1/em/loop`
+
+A rectangle in the (x, z) plane, near the same dipole, centred on `x`, `z`.
+
+```json
+{ "x": 0.5, "z": 1.2, "width": 0.7, "height": 0.4 }
+```
+
+**Response:** the complex `flux` of B through it, and the circulations around it
+of A (`potential`, equal to the flux) and of E (`electric`, iω times the flux).
+Each one is integrated on its own. The loop must stay 0.1 wavelength away from
+the plane z = 0.
 
 ---
 
