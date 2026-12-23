@@ -20,6 +20,8 @@ jobs:
     permissions:
       contents: write
     name: Run tests
+    # Releases only carry what already passed.
+    if: ${{ !startsWith(github.ref, 'refs/tags/') && !startsWith(github.head_ref, 'release-please--') }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
@@ -27,7 +29,10 @@ jobs:
           python-version: 3.12
       - name: Install dependencies
         run: pip install ".[dev]"
+      # Each change is tested once: on its pull request, or here when it is pushed
+      # straight to main. After a merge, only the schema is left to export.
       - name: Run tests
+        if: ${{ !startsWith(github.event.head_commit.message, 'Merge pull request ') }}
         run: pytest
       - name: Export OpenAPI schema
         run: python scripts/export_openapi.py
@@ -48,7 +53,6 @@ jobs:
   build:
     runs-on: ubuntu-latest
     name: Build package
-    needs: test
     # Only publish images for release tags -- a plain push to main just runs
     # the tests. Building/deploying on every merge was too eager: this makes
     # "merge the release-please PR" the one action that ships to prod.

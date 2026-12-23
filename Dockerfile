@@ -11,6 +11,8 @@ WORKDIR /app
 
 COPY . .
 RUN pip install -e .
+# An image that cannot start is never published.
+RUN python -c "import eigora_api.main"
 
 EXPOSE 8000
 CMD ["uvicorn", "eigora_api.main:app", "--host", "0.0.0", "--port", "8000"]
