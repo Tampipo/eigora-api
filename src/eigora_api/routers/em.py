@@ -16,6 +16,7 @@ import math
 
 import numpy as np
 from fastapi import APIRouter
+from scipy.integrate import cumulative_trapezoid
 
 from eigora.em import (
     Slit,
@@ -49,6 +50,7 @@ def propagation(req: PropagationRequest) -> PropagationResponse:
 
     Lengths are in wavelengths. `method` chooses between the exact field and its
     two approximations, on the same points so that they can be compared.
+    `max_angle` builds the field from part of its plane waves only.
     """
     # The slits need finer samples than the drawing: compute `finer` times more.
     columns = round(2 * req.half_width / DISPLAY_STEP)
@@ -61,10 +63,26 @@ def propagation(req: PropagationRequest) -> PropagationResponse:
     one = Slit(req.width)
     opening = one if req.slits == 1 else Slits(req.slits, req.width, req.spacing)
     behind = opening.transmit(wave)
-    if req.method is Method.fraunhofer:
-        field = np.stack([fraunhofer(behind, z).values for z in axis.values], axis=-1)
+    x = screen.x[::finer]
+
+    # E(x, z) = sum of F(k sin t) exp(ik(x sin t + z cos t)) k cos t dt / 2 pi over the
+    # directions t. In this sum propagation only turns phases: the light, the
+    # sum of |F|^2 with the same weights, is the same at every z.
+    direction = np.linspace(-1, 1, 721) * (req.max_angle or np.pi / 2)
+    weight = np.cos(direction) * (direction[1] - direction[0])  # k = 2 pi
+    weight[[0, -1]] /= 2
+    amplitude = angular_spectrum(behind, OMEGA * np.sin(direction))
+    light = np.sum(np.abs(amplitude) ** 2 * weight)
+
+    if req.max_angle is not None:
+        across = np.exp(1j * OMEGA * np.outer(x, np.sin(direction)))
+        along = np.exp(1j * OMEGA * np.outer(np.cos(direction), axis.values))
+        field = (across * amplitude * weight) @ along
+    elif req.method is Method.fraunhofer:
+        field = np.stack([fraunhofer(behind, z).values[::finer] for z in axis.values], axis=-1)
     else:
-        field = {Method.exact: propagate, Method.fresnel: fresnel}[req.method](behind, axis).values
+        carry = {Method.exact: propagate, Method.fresnel: fresnel}[req.method]
+        field = carry(behind, axis).values[::finer]
 
     angle = np.linspace(-np.pi / 2, np.pi / 2, 721)
     sent, sent_by_one = (
@@ -73,15 +91,26 @@ def propagation(req: PropagationRequest) -> PropagationResponse:
     )
     centre = angle.size // 2
     return PropagationResponse(
-        x=screen.x[::finer].tolist(),
+        x=x.tolist(),
         z=axis.values.tolist(),
-        field=_field_schema(field[::finer]),
+        field=_field_schema(field),
         pattern=PatternSchema(
             angle=angle.tolist(),
             intensity=(sent / sent[centre]).tolist(),
             envelope=(sent_by_one / sent_by_one[centre]).tolist(),
         ),
+        spot=_spot(x, np.abs(field) ** 2 / light),
     )
+
+
+def _spot(x: np.ndarray, share: np.ndarray) -> list[float | None]:
+    """Width around the axis that holds 80% of the light, for each column."""
+    centre = x.size // 2  # the slits are symmetric: one half is enough
+    inside = 2 * cumulative_trapezoid(share[centre:], x[centre:], axis=0, initial=0)
+    return [
+        2 * float(np.interp(0.8, column, x[centre:])) if column[-1] >= 0.8 else None
+        for column in inside.T
+    ]
 
 
 def _field_schema(values: np.ndarray) -> ComplexFieldSchema:

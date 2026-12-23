@@ -67,6 +67,37 @@ class TestPropagation:
         narrow, wide = (propagation(slits=1, width=3, spacing=s) for s in (0.5, 5))
         assert narrow["field"] == wide["field"]
 
+    def test_the_plane_waves_of_every_direction_rebuild_the_field(self):
+        exact, rebuilt = (propagation(slits=2, width=1.5, spacing=3, max_angle=m) for m in (None, np.pi / 2))
+        gap = np.abs(np.array(rebuilt["field"]["re"]) - np.array(exact["field"]["re"]))
+        z = np.array(exact["z"])
+        # Only the evanescent waves are missing: they stay within a wavelength.
+        assert gap[:, z > 2].max() < 0.01 < 0.1 < gap[:, z < 0.2].max()
+
+    def test_a_beam_made_of_few_directions_is_wide(self):
+        # A very thin slit sends all directions equally: kept up to an angle, they
+        # add up to a sinc of width wavelength / sin(angle).
+        width, angle = 0.1, 0.2
+        data = propagation(slits=1, width=width, max_angle=angle, half_width=10)
+        s = np.sin(angle)
+        expected = 2 * width * s * np.abs(np.sinc(2 * s * np.array(data["x"])))
+        np.testing.assert_allclose(np.sqrt(intensity(data))[:, 0], expected, atol=1.5e-3)
+
+    def test_the_spot_holds_80_percent_of_the_light(self):
+        # Far from one slit: the light between -S and S is the integral of sinc^2.
+        width = 2
+        data = propagation(slits=1, width=width, half_width=20, depth=40)
+        s = np.linspace(0, 1, 5001)
+        inside = np.cumsum(np.sinc(width * s) ** 2)
+        edge = s[np.searchsorted(inside / inside[-1], 0.8)]
+        assert data["spot"][-1] == pytest.approx(2 * 40 * edge / np.sqrt(1 - edge**2), rel=0.03)
+        # Close to it, its shadow.
+        assert data["spot"][4] == pytest.approx(0.8 * width, rel=0.15)
+
+    def test_a_spot_wider_than_the_window_has_no_width(self):
+        spot = propagation(slits=1, width=0.5, half_width=2, depth=20)["spot"]
+        assert spot[0] is not None and spot[-1] is None
+
     @pytest.mark.parametrize(
         "request_, reason",
         [
@@ -74,6 +105,8 @@ class TestPropagation:
             ({"slits": 9, "width": 1, "spacing": 4, "half_width": 8}, "window"),
             ({"method": "magic"}, "fraunhofer"),
             ({"width": 0}, "greater"),
+            ({"max_angle": 0.5, "method": "fresnel"}, "exact"),
+            ({"max_angle": 2}, "less"),
         ],
     )
     def test_impossible_requests_are_refused(self, request_, reason):

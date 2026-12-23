@@ -162,7 +162,9 @@ Sends a plane wave through identical slits and returns the field behind them, on
 ```
 
 `method` is `exact`, `fresnel` or `fraunhofer`: the same points, so that the
-approximations can be compared with the exact field.
+approximations can be compared with the exact field. An optional `max_angle` (in
+radians) builds the exact field from only the plane waves closer to the z axis
+than this angle.
 
 **Response:** one complex amplitude, not a series of frames. The field at time t
 is `re * cos(omega t) + im * sin(omega t)` with omega = 2 pi, the time-averaged
@@ -173,13 +175,16 @@ one column of the map.
 {
   "x": [...], "z": [...],
   "field": { "re": [[...]], "im": [[...]] },
-  "pattern": { "angle": [...], "intensity": [...], "envelope": [...] }
+  "pattern": { "angle": [...], "intensity": [...], "envelope": [...] },
+  "spot": [...]
 }
 ```
 
 `field` has one row per x and one column per z. `pattern` is the light sent far
 away in each direction (radians from the z axis), 1 being straight ahead;
-`envelope` is what a single slit would send. It does not depend on `method`.
+`envelope` is what a single slit would send. It depends neither on `method` nor
+on `max_angle`. `spot` gives, for each z, the width around the axis that holds
+80% of the light, or null when it is wider than the window.
 
 ---
 
