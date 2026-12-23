@@ -22,8 +22,10 @@ src/eigora_api/
   routers/
     qm.py              # /v1/qm/eigenstates, /v1/qm/separable-state,
                        # /v1/qm/single-atom-state (POST), /v1/qm/evolve (WebSocket)
+    em.py              # /v1/em/waves, /v1/em/propagation, /v1/em/polarisation,
+                       # /v1/em/radiation, /v1/em/loop, /v1/em/array, /v1/em/crystal
   schemas/
-    qm.py              # Pydantic request/response models
+    qm.py, em.py       # Pydantic request/response models
   utils/
     potentials.py      # Maps PotentialSchema → eigora.qm Potential objects
 ```
@@ -142,6 +144,168 @@ box starts at n=1, an oscillator at n=0) and come back in `label`.
   "is_exact": true
 }
 ```
+
+---
+
+### `POST /v1/em/waves`
+
+Adds plane waves of wavelength 1 in the (x, z) plane. The angle is taken from
+the z axis, in radians.
+
+```json
+{
+  "waves": [{ "angle": 0.5 }, { "angle": -0.5, "amplitude": 0.8, "phase": 3.14 }],
+  "half_width": 5, "depth": 10
+}
+```
+
+**Response:** `x`, `z` and `field`, as below.
+
+---
+
+### `POST /v1/em/propagation`
+
+Sends a plane wave through identical slits and returns the field behind them, on
+|x| <= `half_width` and 0 < z <= `depth`. Lengths are in wavelengths and c = 1.
+
+**Request** (these are the defaults):
+
+```json
+{
+  "slits": 2, "width": 1, "spacing": 4,
+  "method": "exact",
+  "half_width": 8, "depth": 16
+}
+```
+
+`method` is `exact`, `fresnel` or `fraunhofer`: the same points, so that the
+approximations can be compared with the exact field. An optional `max_angle` (in
+radians) builds the exact field from only the plane waves closer to the z axis
+than this angle.
+
+**Response:** one complex amplitude, not a series of frames. The field at time t
+is `re * cos(omega t) + im * sin(omega t)` with omega = 2 pi, the time-averaged
+intensity is proportional to `re^2 + im^2`, and what a screen at any z shows is
+one column of the map.
+
+```json
+{
+  "x": [...], "z": [...],
+  "field": { "re": [[...]], "im": [[...]] },
+  "pattern": { "angle": [...], "intensity": [...], "envelope": [...] },
+  "spot": [...],
+  "error": null
+}
+```
+
+`field` has one row per x and one column per z. `pattern` is the light sent far
+away in each direction (radians from the z axis), 1 being straight ahead;
+`envelope` is what a single slit would send. It depends neither on `method` nor
+on `max_angle`. `spot` gives, for each z, the width around the axis that holds
+80% of the light, or null when it is wider than the window. `error` gives, for
+each z, how far an approximation is from the exact field: the largest gap in
+intensity, divided by the brightest point (null for `exact`).
+
+---
+
+### `POST /v1/em/polarisation`
+
+Light travelling along z, through polarisers and birefringent plates. Angles go
+from x towards y, in radians. `delay` is the phase lag of E_y for the light, and
+of the slow axis for a plate (a quarter wave by default).
+
+```json
+{
+  "light": { "x": 1, "y": 0, "delay": 0 },
+  "elements": [
+    { "kind": "plate", "angle": -0.785, "delay": 1.571 },
+    { "kind": "polariser", "angle": 0 }
+  ]
+}
+```
+
+**Response:** `stages`, the incoming light then the light behind each element.
+Each has its complex components `x` and `y`, its `intensity`, and the parts of
+it that are `left` and `right` circular. Left is counterclockwise for who
+receives the light.
+
+---
+
+### `POST /v1/em/radiation`
+
+Vector potential and fields around a wire along x that carries the same current
+everywhere, or around a dipole when `length` is 0. Lengths are in wavelengths.
+
+```json
+{ "length": 1.0, "half_width": 2.5, "depth": 8 }
+```
+
+**Response:** complex maps on `x` and `z` of `potential` (ω A_x), `electric_x`,
+`electric_z` and `magnetic` (B_y), and `gap`, how far the field is from the one
+of a plane wave. `ahead` gives the amplitude of E and B on the z axis, down to
+0.02 wavelength from the source. `pattern` gives the light sent far away in each
+direction, `exact` and for a single `dipole`. The unit is such that |E| = 1 / r
+far away on the z axis.
+
+---
+
+### `POST /v1/em/loop`
+
+A rectangle in the (x, z) plane, near the same dipole, centred on `x`, `z`.
+
+```json
+{ "x": 0.5, "z": 1.2, "width": 0.7, "height": 0.4 }
+```
+
+**Response:** the complex `flux` of B through it, and the circulations around it
+of A (`potential`, equal to the flux) and of E (`electric`, iω times the flux).
+Each one is integrated on its own. The loop must stay 0.1 wavelength away from
+the plane z = 0.
+
+---
+
+### `POST /v1/em/array`
+
+Identical antennas in a row along x, pointing along y. Each one is late by
+`phase_step` radians on the previous one. Lengths are in wavelengths.
+
+```json
+{ "antennas": 8, "spacing": 0.5, "phase_step": 1.571, "half_width": 6, "depth": 16 }
+```
+
+**Response:** the `positions` of the antennas, the complex map `field` (E_y) on `x`
+and `z`, and `pattern`, the light sent far away in each direction, 1 when all the
+antennas are in phase. The unit is such that one antenna sends |E| = 1 / r.
+
+`POST /v1/em/array/waves` takes the same antennas and a point `x`, `z`. It returns
+`waves`, the complex field that each antenna sends there.
+
+`POST /v1/em/array/plane` takes the same antennas and a distance `z`. It returns the
+`amplitude` of the field on that plane for each `angle` from the centre, times the
+distance to the centre: far away, it is the square root of the pattern times the
+number of antennas.
+
+---
+
+### `POST /v1/em/crystal`
+
+A square of `side` × `side` cells in the (x, z) plane, of side `spacing`, lit by a
+plane wave at an angle `incidence` from z. `centred` adds an atom in the middle of
+each cell. Each atom only feels the incoming wave.
+
+```json
+{ "side": 5, "spacing": 1.2, "centred": false, "incidence": -0.43, "half_width": 15, "half_depth": 15 }
+```
+
+**Response:** the `positions` of the atoms, and the complex map `field` of the
+scattered light (E_y), without the incoming wave.
+
+`POST /v1/em/crystal/waves` takes the same crystal and a `direction`. It returns
+`waves`, what each atom sends far away in that direction.
+
+`POST /v1/em/crystal/structure` takes `side`, `centred` and an `extent`. It returns
+the `intensity` for every **q** = **k**_d − **k**_i with components `q`, in units of
+2π/a. It is 1 on the spots of the reciprocal lattice, whatever the wavelength.
 
 ---
 
