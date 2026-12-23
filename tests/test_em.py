@@ -269,3 +269,125 @@ class TestLoop:
         loop = {**self.LOOP, "x": 0, "z": 0.3}
         assert client.post("/v1/em/loop", json=loop).status_code == 422
 
+
+
+def post(path: str, **request) -> dict:
+    response = client.post(f"/v1/em/{path}", json=request)
+    assert response.status_code == 200, response.text
+    return response.json()
+
+
+def numbers(waves: list[dict]) -> np.ndarray:
+    return np.array([complex(w["re"], w["im"]) for w in waves])
+
+
+class TestArray:
+    ARRAY = {"antennas": 5, "spacing": 0.6, "phase_step": 1.2}
+
+    def test_the_pattern_is_the_interference_of_n_waves(self):
+        pattern = post("array", **self.ARRAY)["pattern"]
+        angle = np.array(pattern["angle"])
+        assert (angle[0], angle[-1]) == pytest.approx((-np.pi / 2, np.pi / 2))
+        half = np.pi * 0.6 * np.sin(angle) - 0.6
+        expected = (np.sin(5 * half) / (5 * np.sin(half))) ** 2
+        np.testing.assert_allclose(pattern["intensity"], expected, atol=1e-6)
+
+    def test_the_wave_goes_towards_the_antennas_that_are_late(self):
+        delay = 2 * np.pi * 0.5 * np.sin(np.radians(30))
+        pattern = post("array", antennas=8, spacing=0.5, phase_step=delay)["pattern"]
+        best = np.argmax(pattern["intensity"])
+        assert np.degrees(pattern["angle"][best]) == pytest.approx(30, abs=0.5)
+
+    def test_an_antenna_alone_sends_exp_ikr_over_r(self):
+        data = post("array", antennas=1, half_width=2, depth=12)
+        assert data["positions"] == [0]
+        assert abs(values(data["field"])[len(data["x"]) // 2, -1]) == pytest.approx(1 / 12, abs=2e-3)
+
+    def test_the_waves_at_a_point_add_up_to_the_field_there(self):
+        data = post("array", **self.ARRAY, half_width=4, depth=8)
+        i, j = np.argmin(np.abs(np.array(data["x"]) - 1.5)), -1
+        waves = numbers(post("array/waves", **self.ARRAY, x=data["x"][i], z=data["z"][j])["waves"])
+        assert waves.sum() == pytest.approx(values(data["field"])[i, j], abs=1e-3)
+        distance = np.hypot(data["x"][i] - np.array(data["positions"]), data["z"][j])
+        np.testing.assert_allclose(np.abs(waves), 1 / distance, rtol=2e-3)
+
+    def test_on_a_plane_the_amplitude_is_the_one_of_the_waves_that_reach_it(self):
+        data = post("array/plane", **self.ARRAY, z=3)
+        i = 150
+        angle = data["angle"][i]
+        point = {"x": 3 * math.tan(angle), "z": 3}
+        waves = numbers(post("array/waves", **self.ARRAY, **point)["waves"])
+        r = 3 / math.cos(angle)  # without the 1 / r that any wave loses
+        assert data["amplitude"][i] == pytest.approx(r * abs(waves.sum()))
+
+    def test_a_plane_far_away_shows_the_pattern(self):
+        plane = post("array/plane", **self.ARRAY, z=1000)
+        pattern = post("array", **self.ARRAY)["pattern"]
+        far = 5 * np.sqrt(np.interp(plane["angle"], pattern["angle"], pattern["intensity"]))
+        np.testing.assert_allclose(plane["amplitude"], far, atol=0.02)
+        assert np.ptp(plane["angle"]) == pytest.approx(np.pi, abs=0.02)
+
+    @pytest.mark.parametrize(
+        "request_",
+        [{"antennas": 0}, {"antennas": 12, "spacing": 1.0, "half_width": 4}],
+        ids=["no antenna", "wider than the window"],
+    )
+    def test_impossible_requests_are_refused(self, request_):
+        assert client.post("/v1/em/array", json=request_).status_code == 422
+
+
+class TestCrystal:
+    CRYSTAL = {"side": 4, "spacing": 1.25}
+    BRAGG = math.asin(1 / (2 * 1.25))  # on the planes x = constant
+
+    def test_the_spots_are_on_the_reciprocal_lattice(self):
+        data = post("crystal/structure", side=4, extent=2)
+        q, intensity = np.array(data["q"]), np.array(data["intensity"])
+        with np.errstate(invalid="ignore"):
+            line = np.abs(np.sin(4 * np.pi * q) / (4 * np.sin(np.pi * q)))
+        line[np.abs(q - np.round(q)) < 1e-9] = 1
+        np.testing.assert_allclose(intensity, np.outer(line, line) ** 2, atol=1e-3)
+        assert np.isclose(q, 1).any()
+
+    def test_an_atom_at_the_centre_of_the_cells_puts_out_every_other_spot(self):
+        data = post("crystal/structure", side=4, centred=True, extent=2)
+        at = {round(q, 6): i for i, q in enumerate(data["q"])}
+        spot = lambda m, n: data["intensity"][at[m]][at[n]]
+        assert [spot(0, 0), spot(1, 0), spot(1, 1), spot(2, 0)] == pytest.approx([1, 0, 1, 1])
+
+    def test_all_the_atoms_are_in_phase_where_bragg_says(self):
+        angles = {"incidence": -self.BRAGG, "direction": self.BRAGG}
+        waves = numbers(post("crystal/waves", **self.CRYSTAL, **angles)["waves"])
+        np.testing.assert_allclose(np.abs(waves), np.ones(16))
+        assert abs(waves.sum()) == pytest.approx(16)
+
+    @pytest.mark.parametrize("centred", [False, True])
+    def test_the_waves_agree_with_the_map_of_spots(self, centred):
+        # 1.25 (sin d - sin i, cos d - cos i) is q in units of 2 pi / a.
+        incidence, direction = -0.3, 0.9
+        q = 1.25 * np.array(
+            [math.sin(direction) - math.sin(incidence), math.cos(direction) - math.cos(incidence)]
+        )
+        crystal = {**self.CRYSTAL, "centred": centred}
+        waves = numbers(
+            post("crystal/waves", **crystal, incidence=incidence, direction=direction)["waves"]
+        )
+        spots = post("crystal/structure", side=4, centred=centred, extent=3)
+        i, j = (np.argmin(np.abs(np.array(spots["q"]) - v)) for v in q)
+        assert np.abs(waves.mean()) ** 2 == pytest.approx(spots["intensity"][i][j], abs=0.05)
+
+    def test_the_map_is_the_sum_of_the_waves_of_the_atoms(self):
+        data = post("crystal", side=2, spacing=1.5, incidence=0.4, half_width=12, half_depth=9)
+        x, z = np.array(data["x"]), np.array(data["z"])
+        assert (x[0], x[-1], z[0], z[-1]) == (-12, 12, -9, 9)
+        atoms = np.array([(p["x"], p["z"]) for p in data["positions"]])
+        assert sorted(map(tuple, atoms)) == [(-0.75, -0.75), (-0.75, 0.75), (0.75, -0.75), (0.75, 0.75)]
+        i, j = np.argmin(np.abs(x - 9)), np.argmin(np.abs(z - 6))
+        r = np.hypot(x[i] - atoms[:, 0], z[j] - atoms[:, 1])
+        lit = np.exp(2j * np.pi * atoms @ [math.sin(0.4), math.cos(0.4)])
+        expected = np.sum(lit * np.exp(2j * np.pi * r) / r)
+        assert values(data["field"])[i, j] == pytest.approx(expected, abs=0.02 * abs(expected) + 2e-3)
+
+    def test_a_crystal_too_large_for_the_window_is_refused(self):
+        request = {"side": 8, "spacing": 2, "half_width": 5}
+        assert client.post("/v1/em/crystal", json=request).status_code == 422

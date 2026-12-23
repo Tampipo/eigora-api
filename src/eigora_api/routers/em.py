@@ -11,6 +11,12 @@ POST /em/propagation  — the wave behind slits, and what it becomes far away
 POST /em/polarisation — light through polarisers and birefringent plates
 POST /em/radiation    — potential and fields of a wire or a dipole
 POST /em/loop         — flux of B and circulations of A and E around a loop
+POST /em/array        — the wave of a row of antennas, near and far
+POST /em/array/waves  — what each antenna sends to one point
+POST /em/array/plane  — the field on a plane, direction by direction
+POST /em/crystal            — the light scattered by a small crystal
+POST /em/crystal/waves      — what each atom sends in one direction
+POST /em/crystal/structure  — where the atoms are in phase: the reciprocal lattice
 
 A field at one frequency is sent once, as a complex amplitude: the page animates
 it and reads any screen position from it without asking again.
@@ -33,17 +39,31 @@ from eigora.em import (
     fresnel,
     plane_wave,
     propagate,
+    scatter,
+    structure_factor,
 )
 from eigora.grids import Axis, GridND
 
 from eigora_api.schemas.em import (
+    ArrayPatternSchema,
+    ArrayPlaneRequest,
+    ArrayPlaneResponse,
+    ArrayRequest,
+    ArrayResponse,
+    ArraySource,
+    ArrayWavesRequest,
     ComplexFieldSchema,
     ComplexSchema,
+    CrystalLattice,
+    CrystalRequest,
+    CrystalResponse,
+    CrystalWavesRequest,
     ElementKind,
     LoopRequest,
     LoopResponse,
     Method,
     PatternSchema,
+    PointSchema,
     PolarisationRequest,
     PolarisationResponse,
     PropagationRequest,
@@ -52,7 +72,10 @@ from eigora_api.schemas.em import (
     RadiationProfileSchema,
     RadiationRequest,
     RadiationResponse,
+    SeparateWavesResponse,
     StageSchema,
+    StructureRequest,
+    StructureResponse,
     WavesRequest,
     WavesResponse,
 )
@@ -217,9 +240,8 @@ def radiation(req: RadiationRequest) -> RadiationResponse:
     ahead = [np.linalg.norm(field, axis=0) for field in source.fields_at(0, 0, r)]
 
     angle = np.linspace(-np.pi / 2, np.pi / 2, 361)
-    directions = np.stack([np.sin(angle), 0 * angle, np.cos(angle)])
     exact, dipole = (
-        np.sum(np.abs(s.far_field(directions)) ** 2, axis=0)
+        np.sum(np.abs(s.far_field(_directions(angle))) ** 2, axis=0)
         for s in (source, source.dipole_approximation())
     )
     return RadiationResponse(
@@ -273,6 +295,130 @@ def _wire(length: float) -> Currents:
     x = length * ((np.arange(n) + 0.5) / n - 0.5)
     each = 4 * math.pi / OMEGA / n
     return Currents(np.outer(x, [1, 0, 0]), np.tile([each, 0, 0], (n, 1)), OMEGA)
+
+
+@router.post("/array", response_model=ArrayResponse)
+def array(req: ArrayRequest) -> ArrayResponse:
+    """The wave of a row of antennas around them, and the light it sends far away."""
+    source = _antennas(req)
+    region = GridND(
+        (
+            Axis(-req.half_width, req.half_width, round(2 * req.half_width / DISPLAY_STEP) + 1, "x"),
+            Axis(0, req.depth, round(req.depth / DISPLAY_STEP) + 1, "z"),
+        )
+    )
+    angle = np.linspace(-np.pi / 2, np.pi / 2, 721)
+    return ArrayResponse(
+        positions=source.positions[:, 0].tolist(),
+        x=region.axis("x").values.tolist(),
+        z=region.axis("z").values.tolist(),
+        field=_field_schema(np.nan_to_num(source.fields(region)[0].values[1])),
+        pattern=ArrayPatternSchema(
+            angle=angle.tolist(),
+            intensity=(
+                np.abs(source.far_field(_directions(angle))[1] / req.antennas) ** 2
+            ).tolist(),
+        ),
+    )
+
+
+@router.post("/array/waves", response_model=SeparateWavesResponse)
+def array_waves(req: ArrayWavesRequest) -> SeparateWavesResponse:
+    """The wave of each antenna at one point: their sum is the field there."""
+    source = _antennas(req)
+    each = (
+        Currents([position], [element], OMEGA).fields_at(req.x, 0, req.z)[0][1]
+        for position, element in zip(source.positions, source.elements)
+    )
+    return SeparateWavesResponse(waves=[_complex(complex(wave)) for wave in each])
+
+
+@router.post("/array/plane", response_model=ArrayPlaneResponse)
+def array_plane(req: ArrayPlaneRequest) -> ArrayPlaneResponse:
+    """
+    The field on a plane, next to which the far pattern can be drawn.
+
+    A map only shows the directions close to the axis on a distant plane: this one
+    goes as far sideways as needed.
+    """
+    angle = np.linspace(-np.pi / 2, np.pi / 2, 723)[1:-1]  # the plane never gets to 90 degrees
+    field = _antennas(req).fields_at(req.z * np.tan(angle), 0, req.z)[0][1]
+    return ArrayPlaneResponse(
+        angle=angle.tolist(), amplitude=(np.abs(field) * req.z / np.cos(angle)).tolist()
+    )
+
+
+def _antennas(req: ArraySource) -> Currents:
+    n = np.arange(req.antennas)
+    x = req.spacing * (n - (req.antennas - 1) / 2)
+    # Such that E_y = exp(ikr) / r far away, for each one.
+    elements = 4 * np.pi / (1j * OMEGA) * np.exp(1j * req.phase_step * n)
+    return Currents(np.outer(x, [1, 0, 0]), np.outer(elements, [0, 1, 0]), OMEGA)
+
+
+@router.post("/crystal", response_model=CrystalResponse)
+def crystal(req: CrystalRequest) -> CrystalResponse:
+    """
+    The light that a small crystal scatters around it, without the incoming wave.
+
+    Single scattering: the atoms do not feel each other.
+    """
+    atoms = req.spacing * _atoms(req)
+    step = max(DISPLAY_STEP, max(req.half_width, req.half_depth) / 120)
+    region = GridND(
+        tuple(
+            Axis(-half, half, 2 * round(half / step) + 1, name)
+            for half, name in ((req.half_width, "x"), (req.half_depth, "z"))
+        )
+    )
+    # This polarisability makes the wave of one atom exp(ikr) / r. Only the scale of
+    # the map depends on it, as the atoms do not feel each other.
+    wave = scatter(atoms, 4 * np.pi / OMEGA**2, OMEGA, _directions(req.incidence), (0, 1, 0))
+    return CrystalResponse(
+        positions=[PointSchema(x=x, z=z) for x, _, z in atoms],
+        x=region.axis("x").values.tolist(),
+        z=region.axis("z").values.tolist(),
+        field=_field_schema(np.nan_to_num(wave.fields(region)[0].values[1])),
+    )
+
+
+@router.post("/crystal/waves", response_model=SeparateWavesResponse)
+def crystal_waves(req: CrystalWavesRequest) -> SeparateWavesResponse:
+    """The wave of each atom far away in one direction, |E| = 1 for each."""
+    q = OMEGA * (_directions(req.direction) - _directions(req.incidence))
+    each = np.exp(-1j * req.spacing * _atoms(req) @ q)
+    return SeparateWavesResponse(waves=[_complex(wave) for wave in each])
+
+
+@router.post("/crystal/structure", response_model=StructureResponse)
+def crystal_structure(req: StructureRequest) -> StructureResponse:
+    """
+    Light received for every q, once for all wavelengths and directions.
+
+    In units of 2 pi / a, it only depends on how the atoms are arranged.
+    """
+    n = round(24 * req.extent)
+    q = np.arange(-n, n + 1) / 24  # the spots are at whole numbers: fall on them
+    atoms = _atoms(req)
+    plane = 2 * np.pi * np.stack(np.broadcast_arrays(q[:, None], 0, q))
+    intensity = np.abs(structure_factor(plane, atoms) / len(atoms)) ** 2
+    return StructureResponse(q=q.tolist(), intensity=np.round(intensity, 4).tolist())
+
+
+def _atoms(req: CrystalLattice) -> np.ndarray:
+    """Positions in units of the cell, centred on the origin."""
+    line = np.arange(req.side) - (req.side - 1) / 2
+    x, z = (c.ravel() for c in np.meshgrid(line, line, indexing="ij"))
+    corners = np.stack([x, 0 * x, z], axis=1)
+    if not req.centred:
+        return corners
+    quarter = np.array([0.25, 0, 0.25])
+    return np.concatenate([corners - quarter, corners + quarter])
+
+
+def _directions(angle: np.ndarray | float) -> np.ndarray:
+    """Unit vectors at an angle from z, towards x."""
+    return np.stack([np.sin(angle), 0 * angle, np.cos(angle)])
 
 
 def _complex(value: complex) -> ComplexSchema:

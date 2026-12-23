@@ -248,6 +248,134 @@ class LoopResponse(BaseModel):
     electric: ComplexSchema = Field(description="circulation of E")
 
 
+class ArraySource(BaseModel):
+    """
+    Identical antennas in a row along x, centred on the origin and pointing along y.
+
+    In the (x, z) plane each one sends the same wave in all directions, exp(ikr) / r.
+    """
+
+    antennas: int = Field(default=4, ge=1, le=16)
+    spacing: float = Field(default=0.5, ge=0.05, le=3, description="in wavelengths")
+    phase_step: float = Field(
+        default=0.0, description="delay from one antenna to the next, towards +x, in radians"
+    )
+
+
+class ArrayRequest(ArraySource):
+    half_width: float = Field(default=6.0, ge=1, le=10)
+    depth: float = Field(default=16.0, ge=1, le=20)
+
+    @model_validator(mode="after")
+    def check_size(self) -> "ArrayRequest":
+        if (self.antennas - 1) * self.spacing > 2 * self.half_width:
+            raise ValueError("the antennas do not fit in the window: increase half_width")
+        return self
+
+
+class ArrayPatternSchema(BaseModel):
+    """Light sent far away in each direction, 1 when all the antennas are in phase."""
+
+    angle: list[float] = Field(description="from the z axis, in radians")
+    intensity: list[float]
+
+
+class ArrayResponse(BaseModel):
+    positions: list[float] = Field(description="x of each antenna")
+    x: list[float]
+    z: list[float]
+    field: ComplexFieldSchema = Field(description="E_y, the only component in this plane")
+    pattern: ArrayPatternSchema
+
+
+class ArrayWavesRequest(ArraySource):
+    """A point of the (x, z) plane, in front of the antennas."""
+
+    x: float = Field(ge=-20, le=20)
+    z: float = Field(ge=0.05, le=40)
+
+
+class ArrayPlaneRequest(ArraySource):
+    """The plane at a distance z in front of the antennas."""
+
+    z: float = Field(gt=0, le=1000)
+
+
+class ArrayPlaneResponse(BaseModel):
+    """
+    Field on the whole plane, each point given by the direction where it is seen
+    from the centre of the antennas.
+    """
+
+    angle: list[float] = Field(description="from the z axis, in radians")
+    amplitude: list[float] = Field(
+        description="|E| times the distance to the centre: 1 for an antenna alone, far away"
+    )
+
+
+class SeparateWavesResponse(BaseModel):
+    waves: list[ComplexSchema] = Field(description="what each source sends there, to be added")
+
+
+class CrystalLattice(BaseModel):
+    """A square of side x side cells in the (x, z) plane, one atom per cell or two."""
+
+    side: int = Field(default=5, ge=1, le=8)
+    centred: bool = Field(default=False, description="a second atom at the centre of each cell")
+
+
+class CrystalSource(CrystalLattice):
+    """The crystal lit by a plane wave with E along y. Angles are from z towards x."""
+
+    spacing: float = Field(default=1.2, ge=0.2, le=3, description="side a of a cell, in wavelengths")
+    incidence: float = Field(default=0.0, ge=-math.pi, le=math.pi)
+
+
+class CrystalRequest(CrystalSource):
+    """Seen on |x| <= half_width, |z| <= half_depth."""
+
+    half_width: float = Field(default=15.0, ge=1, le=20)
+    half_depth: float = Field(default=15.0, ge=1, le=20)
+
+    @model_validator(mode="after")
+    def check_size(self) -> "CrystalRequest":
+        if self.side * self.spacing > 2 * min(self.half_width, self.half_depth):
+            raise ValueError("the crystal does not fit in the window: increase its size")
+        return self
+
+
+class PointSchema(BaseModel):
+    x: float
+    z: float
+
+
+class CrystalResponse(BaseModel):
+    positions: list[PointSchema]
+    x: list[float]
+    z: list[float]
+    field: ComplexFieldSchema = Field(
+        description="E_y of the scattered light, without the incoming one; each atom sends exp(ikr) / r"
+    )
+
+
+class CrystalWavesRequest(CrystalSource):
+    direction: float = Field(ge=-math.pi, le=math.pi, description="where the light is received")
+
+
+class StructureRequest(CrystalLattice):
+    extent: float = Field(default=4.0, ge=0.5, le=6, description="of q, in units of 2 pi / a")
+
+
+class StructureResponse(BaseModel):
+    """
+    Light received when q = k_d - k_i, k_i and k_d being the wave vectors of the
+    incoming wave and of the one received. It is 1 when all the atoms are in phase.
+    """
+
+    q: list[float] = Field(description="components q_x and q_z, in units of 2 pi / a")
+    intensity: list[list[float]] = Field(description="one row per q_x and one column per q_z")
+
+
 __all__ = [
     "ComplexFieldSchema",
     "Method",
@@ -270,4 +398,20 @@ __all__ = [
     "RadiationResponse",
     "LoopRequest",
     "LoopResponse",
+    "ArraySource",
+    "ArrayRequest",
+    "ArrayPatternSchema",
+    "ArrayResponse",
+    "ArrayWavesRequest",
+    "ArrayPlaneRequest",
+    "ArrayPlaneResponse",
+    "SeparateWavesResponse",
+    "CrystalLattice",
+    "CrystalSource",
+    "CrystalRequest",
+    "PointSchema",
+    "CrystalResponse",
+    "CrystalWavesRequest",
+    "StructureRequest",
+    "StructureResponse",
 ]

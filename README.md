@@ -23,7 +23,7 @@ src/eigora_api/
     qm.py              # /v1/qm/eigenstates, /v1/qm/separable-state,
                        # /v1/qm/single-atom-state (POST), /v1/qm/evolve (WebSocket)
     em.py              # /v1/em/waves, /v1/em/propagation, /v1/em/polarisation,
-                       # /v1/em/radiation, /v1/em/loop
+                       # /v1/em/radiation, /v1/em/loop, /v1/em/array, /v1/em/crystal
   schemas/
     qm.py, em.py       # Pydantic request/response models
   utils/
@@ -261,6 +261,51 @@ A rectangle in the (x, z) plane, near the same dipole, centred on `x`, `z`.
 of A (`potential`, equal to the flux) and of E (`electric`, iω times the flux).
 Each one is integrated on its own. The loop must stay 0.1 wavelength away from
 the plane z = 0.
+
+---
+
+### `POST /v1/em/array`
+
+Identical antennas in a row along x, pointing along y. Each one is late by
+`phase_step` radians on the previous one. Lengths are in wavelengths.
+
+```json
+{ "antennas": 8, "spacing": 0.5, "phase_step": 1.571, "half_width": 6, "depth": 16 }
+```
+
+**Response:** the `positions` of the antennas, the complex map `field` (E_y) on `x`
+and `z`, and `pattern`, the light sent far away in each direction, 1 when all the
+antennas are in phase. The unit is such that one antenna sends |E| = 1 / r.
+
+`POST /v1/em/array/waves` takes the same antennas and a point `x`, `z`. It returns
+`waves`, the complex field that each antenna sends there.
+
+`POST /v1/em/array/plane` takes the same antennas and a distance `z`. It returns the
+`amplitude` of the field on that plane for each `angle` from the centre, times the
+distance to the centre: far away, it is the square root of the pattern times the
+number of antennas.
+
+---
+
+### `POST /v1/em/crystal`
+
+A square of `side` × `side` cells in the (x, z) plane, of side `spacing`, lit by a
+plane wave at an angle `incidence` from z. `centred` adds an atom in the middle of
+each cell. Each atom only feels the incoming wave.
+
+```json
+{ "side": 5, "spacing": 1.2, "centred": false, "incidence": -0.43, "half_width": 15, "half_depth": 15 }
+```
+
+**Response:** the `positions` of the atoms, and the complex map `field` of the
+scattered light (E_y), without the incoming wave.
+
+`POST /v1/em/crystal/waves` takes the same crystal and a `direction`. It returns
+`waves`, what each atom sends far away in that direction.
+
+`POST /v1/em/crystal/structure` takes `side`, `centred` and an `extent`. It returns
+the `intensity` for every **q** = **k**_d − **k**_i with components `q`, in units of
+2π/a. It is 1 on the spots of the reciprocal lattice, whatever the wavelength.
 
 ---
 
