@@ -6,6 +6,7 @@ Electromagnetism router.
 
 Mounted at /v1 (see main.py), so paths below are relative to that prefix.
 
+POST /em/waves        — plane waves added together
 POST /em/propagation  — the wave behind slits, and what it becomes far away
 
 A field at one frequency is sent once, as a complex amplitude: the page animates
@@ -35,12 +36,39 @@ from eigora_api.schemas.em import (
     PatternSchema,
     PropagationRequest,
     PropagationResponse,
+    WavesRequest,
+    WavesResponse,
 )
 
 router = APIRouter(prefix="/em", tags=["Electromagnetism"])
 
 OMEGA = 2 * math.pi  # wavelength 1
 DISPLAY_STEP = 0.1  # enough samples to draw a wavelength
+FRINGE_STEP = 0.05  # crossed waves have dark lines, half a wavelength apart at the closest
+
+
+@router.post("/waves", response_model=WavesResponse)
+def waves(req: WavesRequest) -> WavesResponse:
+    """
+    Add plane waves of the same frequency, seen in the (x, z) plane.
+
+    The field is the component along y, which all these waves can share: their
+    amplitudes then add up as numbers.
+    """
+    grid = GridND(
+        (
+            Axis(-req.half_width, req.half_width, round(2 * req.half_width / FRINGE_STEP) + 1, "x"),
+            Axis(0, req.depth, round(req.depth / FRINGE_STEP) + 1, "z"),
+        )
+    )
+    total = sum(
+        wave.amplitude
+        * np.exp(1j * wave.phase)
+        * plane_wave(grid, OMEGA, (math.sin(wave.angle), 0, math.cos(wave.angle))).values
+        for wave in req.waves
+    )
+    x, z = (axis.values.tolist() for axis in grid.axes)
+    return WavesResponse(x=x, z=z, field=_field_schema(total))
 
 
 @router.post("/propagation", response_model=PropagationResponse)
@@ -84,6 +112,12 @@ def propagation(req: PropagationRequest) -> PropagationResponse:
         carry = {Method.exact: propagate, Method.fresnel: fresnel}[req.method]
         field = carry(behind, axis).values[::finer]
 
+    error = None
+    if req.method is not Method.exact:
+        right = np.abs(propagate(behind, axis).values[::finer]) ** 2
+        gap = np.abs(np.abs(field) ** 2 - right)
+        error = (gap.max(axis=0) / right.max(axis=0)).tolist()
+
     angle = np.linspace(-np.pi / 2, np.pi / 2, 721)
     sent, sent_by_one = (
         np.abs(angular_spectrum(source, OMEGA * np.sin(angle))) ** 2
@@ -100,6 +134,7 @@ def propagation(req: PropagationRequest) -> PropagationResponse:
             envelope=(sent_by_one / sent_by_one[centre]).tolist(),
         ),
         spot=_spot(x, np.abs(field) ** 2 / light),
+        error=error,
     )
 
 

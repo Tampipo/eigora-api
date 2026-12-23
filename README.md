@@ -22,7 +22,7 @@ src/eigora_api/
   routers/
     qm.py              # /v1/qm/eigenstates, /v1/qm/separable-state,
                        # /v1/qm/single-atom-state (POST), /v1/qm/evolve (WebSocket)
-    em.py              # /v1/em/propagation
+    em.py              # /v1/em/waves, /v1/em/propagation
   schemas/
     qm.py, em.py       # Pydantic request/response models
   utils/
@@ -146,6 +146,22 @@ box starts at n=1, an oscillator at n=0) and come back in `label`.
 
 ---
 
+### `POST /v1/em/waves`
+
+Adds plane waves of wavelength 1 in the (x, z) plane. The angle is taken from
+the z axis, in radians.
+
+```json
+{
+  "waves": [{ "angle": 0.5 }, { "angle": -0.5, "amplitude": 0.8, "phase": 3.14 }],
+  "half_width": 5, "depth": 10
+}
+```
+
+**Response:** `x`, `z` and `field`, as below.
+
+---
+
 ### `POST /v1/em/propagation`
 
 Sends a plane wave through identical slits and returns the field behind them, on
@@ -176,7 +192,8 @@ one column of the map.
   "x": [...], "z": [...],
   "field": { "re": [[...]], "im": [[...]] },
   "pattern": { "angle": [...], "intensity": [...], "envelope": [...] },
-  "spot": [...]
+  "spot": [...],
+  "error": null
 }
 ```
 
@@ -184,7 +201,9 @@ one column of the map.
 away in each direction (radians from the z axis), 1 being straight ahead;
 `envelope` is what a single slit would send. It depends neither on `method` nor
 on `max_angle`. `spot` gives, for each z, the width around the axis that holds
-80% of the light, or null when it is wider than the window.
+80% of the light, or null when it is wider than the window. `error` gives, for
+each z, how far an approximation is from the exact field: the largest gap in
+intensity, divided by the brightest point (null for `exact`).
 
 ---
 

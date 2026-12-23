@@ -90,6 +90,32 @@ class PropagationResponse(BaseModel):
         description="for each z, width around the axis that holds 80% of the light, "
         "null when it is wider than the window"
     )
+    error: list[float] | None = Field(
+        description="for each z, largest gap in intensity with the exact field, "
+        "as a fraction of its brightest point; null for the exact method"
+    )
+
+
+class WaveSchema(BaseModel):
+    """One plane wave: amplitude * exp(i(k.r + phase))."""
+
+    angle: float = Field(ge=-math.pi, le=math.pi, description="from the z axis, in radians")
+    amplitude: float = Field(default=1.0, ge=0, le=10)
+    phase: float = Field(default=0.0, description="at the origin, in radians")
+
+
+class WavesRequest(BaseModel):
+    """Plane waves of wavelength 1 added on |x| <= half_width, 0 <= z <= depth."""
+
+    waves: list[WaveSchema] = Field(min_length=1, max_length=8)
+    half_width: float = Field(default=5.0, ge=1, le=20)
+    depth: float = Field(default=10.0, ge=1, le=40)
+
+
+class WavesResponse(BaseModel):
+    x: list[float]
+    z: list[float]
+    field: ComplexFieldSchema
 
 
 __all__ = [
@@ -98,4 +124,7 @@ __all__ = [
     "PatternSchema",
     "PropagationRequest",
     "PropagationResponse",
+    "WaveSchema",
+    "WavesRequest",
+    "WavesResponse",
 ]

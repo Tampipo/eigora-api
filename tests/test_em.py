@@ -98,6 +98,16 @@ class TestPropagation:
         spot = propagation(slits=1, width=0.5, half_width=2, depth=20)["spot"]
         assert spot[0] is not None and spot[-1] is None
 
+    def test_the_error_is_the_gap_between_the_two_screens(self):
+        request = {"slits": 1, "width": 2, "half_width": 5, "depth": 10}
+        exact = propagation(**request)
+        assert exact["error"] is None
+        for method in ("fresnel", "fraunhofer"):
+            data = propagation(method=method, **request)
+            light, right = intensity(data), intensity(exact)
+            gap = np.abs(light - right).max(axis=0) / right.max(axis=0)
+            np.testing.assert_allclose(data["error"], gap, rtol=0.01, atol=0.01)
+
     @pytest.mark.parametrize(
         "request_, reason",
         [
@@ -118,3 +128,36 @@ class TestPropagation:
         response = client.post("/v1/em/propagation", json={})
         assert response.headers["content-encoding"] == "gzip"
         assert int(response.headers["content-length"]) < len(response.content) / 3
+
+
+class TestWaves:
+    @staticmethod
+    def waves(*waves, **request) -> dict:
+        response = client.post("/v1/em/waves", json={"waves": list(waves), **request})
+        assert response.status_code == 200, response.text
+        return response.json()
+
+    def test_one_wave_travels_along_its_direction(self):
+        angle, phase = 0.5, 1.0
+        data = self.waves({"angle": angle, "amplitude": 2, "phase": phase}, half_width=3, depth=5)
+        x, z = np.meshgrid(data["x"], data["z"], indexing="ij")
+        assert (x[0, 0], x[-1, 0], z[0, 0], z[0, -1]) == (-3, 3, 0, 5)
+        turns = 2 * np.pi * (x * np.sin(angle) + z * np.cos(angle)) + phase
+        np.testing.assert_allclose(data["field"]["re"], 2 * np.cos(turns), atol=1e-3)
+        np.testing.assert_allclose(data["field"]["im"], 2 * np.sin(turns), atol=1e-3)
+
+    def test_two_waves_make_fringes(self):
+        # Symmetric directions: dark lines every wavelength / (2 sin angle).
+        angle = np.pi / 6
+        data = self.waves({"angle": angle}, {"angle": -angle}, half_width=2, depth=2)
+        x = np.array(data["x"])
+        np.testing.assert_allclose(intensity(data)[:, 0], 4 * np.cos(np.pi * x) ** 2, atol=5e-3)
+
+    def test_facing_waves_leave_lines_that_are_really_dark(self):
+        # The closest lines there are, half a wavelength apart.
+        data = self.waves({"angle": np.pi / 2}, {"angle": -np.pi / 2}, half_width=2, depth=2)
+        assert intensity(data).min() < 1e-3
+
+    @pytest.mark.parametrize("waves", [[], [{"angle": 0}] * 9, [{"angle": 0, "amplitude": -1}]])
+    def test_impossible_requests_are_refused(self, waves):
+        assert client.post("/v1/em/waves", json={"waves": waves}).status_code == 422
