@@ -1,5 +1,21 @@
 # Changelog
 
+## [0.2.5](https://github.com/Tampipo/eigora-api/compare/v0.2.4...v0.2.5) (2026-12-23)
+
+
+### Features
+
+* add antenna array and crystal endpoints ([58d604d](https://github.com/Tampipo/eigora-api/commit/58d604d0be7a0d68923b48a337834a44212d54d1))
+* add crossed plane waves and the error of the approximations ([5fa9426](https://github.com/Tampipo/eigora-api/commit/5fa9426f17b26a75201293e5cf65f171d249da1e))
+* add polarisation, radiation and loop endpoints ([c1c6a17](https://github.com/Tampipo/eigora-api/commit/c1c6a17fdd62ab320316c7d7879a24ebc886b6c3))
+* add the field behind slits ([4001e64](https://github.com/Tampipo/eigora-api/commit/4001e6423a80d75f841073a7368283d09de14ab1))
+* plane waves up to an angle and spot width behind slits ([8a42697](https://github.com/Tampipo/eigora-api/commit/8a42697e6d129e28bd67d0c306394d8bd351fcea))
+
+
+### Bug Fixes
+
+* use eigora 0.1.3 ([518f1a9](https://github.com/Tampipo/eigora-api/commit/518f1a9b884364ebacd66d8a7aff0cb9aa3446e1))
+
 ## [0.2.4](https://github.com/Tampipo/eigora-api/compare/v0.2.3...v0.2.4) (2026-12-12)
 
 
