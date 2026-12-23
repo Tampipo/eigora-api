@@ -359,8 +359,511 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/HTTPValidationError'
+  /v1/em/waves:
+    post:
+      tags:
+      - Electromagnetism
+      summary: Waves
+      description: 'Add plane waves of the same frequency, seen in the (x, z) plane.
+
+
+        The field is the component along y, which all these waves can share: their
+
+        amplitudes then add up as numbers.'
+      operationId: waves_v1_em_waves_post
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/WavesRequest'
+        required: true
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/WavesResponse'
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+  /v1/em/propagation:
+    post:
+      tags:
+      - Electromagnetism
+      summary: Propagation
+      description: 'Send a plane wave through slits and return the field behind them.
+
+
+        Lengths are in wavelengths. `method` chooses between the exact field and its
+
+        two approximations, on the same points so that they can be compared.
+
+        `max_angle` builds the field from part of its plane waves only.'
+      operationId: propagation_v1_em_propagation_post
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PropagationRequest'
+        required: true
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PropagationResponse'
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+  /v1/em/polarisation:
+    post:
+      tags:
+      - Electromagnetism
+      summary: Polarisation
+      description: 'Follow the polarisation of a plane wave through polarisers and
+        plates.
+
+
+        One stage per gap between elements. The phase gained along the way is left
+
+        out: at a distance z behind an element, multiply by exp(ikz).'
+      operationId: polarisation_v1_em_polarisation_post
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PolarisationRequest'
+        required: true
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PolarisationResponse'
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+  /v1/em/radiation:
+    post:
+      tags:
+      - Electromagnetism
+      summary: Radiation
+      description: 'Potential and fields around a source, near and far.
+
+
+        One complex map each: the page animates them and reads them at any point.'
+      operationId: radiation_v1_em_radiation_post
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RadiationRequest'
+        required: true
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RadiationResponse'
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+  /v1/em/loop:
+    post:
+      tags:
+      - Electromagnetism
+      summary: Loop
+      description: 'Follow A and E around a rectangle, and add up B inside it.
+
+
+        curl A = B and curl E = -dB/dt make the three results the same number, up
+        to a
+
+        factor i omega. Each one is computed on its own.'
+      operationId: loop_v1_em_loop_post
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/LoopRequest'
+        required: true
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LoopResponse'
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+  /v1/em/array:
+    post:
+      tags:
+      - Electromagnetism
+      summary: Array
+      description: The wave of a row of antennas around them, and the light it sends
+        far away.
+      operationId: array_v1_em_array_post
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ArrayRequest'
+        required: true
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ArrayResponse'
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+  /v1/em/array/waves:
+    post:
+      tags:
+      - Electromagnetism
+      summary: Array Waves
+      description: 'The wave of each antenna at one point: their sum is the field
+        there.'
+      operationId: array_waves_v1_em_array_waves_post
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ArrayWavesRequest'
+        required: true
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SeparateWavesResponse'
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+  /v1/em/array/plane:
+    post:
+      tags:
+      - Electromagnetism
+      summary: Array Plane
+      description: 'The field on a plane, next to which the far pattern can be drawn.
+
+
+        A map only shows the directions close to the axis on a distant plane: this
+        one
+
+        goes as far sideways as needed.'
+      operationId: array_plane_v1_em_array_plane_post
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ArrayPlaneRequest'
+        required: true
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ArrayPlaneResponse'
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+  /v1/em/crystal:
+    post:
+      tags:
+      - Electromagnetism
+      summary: Crystal
+      description: 'The light that a small crystal scatters around it, without the
+        incoming wave.
+
+
+        Single scattering: the atoms do not feel each other.'
+      operationId: crystal_v1_em_crystal_post
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CrystalRequest'
+        required: true
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CrystalResponse'
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+  /v1/em/crystal/waves:
+    post:
+      tags:
+      - Electromagnetism
+      summary: Crystal Waves
+      description: The wave of each atom far away in one direction, |E| = 1 for each.
+      operationId: crystal_waves_v1_em_crystal_waves_post
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CrystalWavesRequest'
+        required: true
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SeparateWavesResponse'
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+  /v1/em/crystal/structure:
+    post:
+      tags:
+      - Electromagnetism
+      summary: Crystal Structure
+      description: 'Light received for every q, once for all wavelengths and directions.
+
+
+        In units of 2 pi / a, it only depends on how the atoms are arranged.'
+      operationId: crystal_structure_v1_em_crystal_structure_post
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/StructureRequest'
+        required: true
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/StructureResponse'
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
 components:
   schemas:
+    ArrayPatternSchema:
+      properties:
+        angle:
+          items:
+            type: number
+          type: array
+          title: Angle
+          description: from the z axis, in radians
+        intensity:
+          items:
+            type: number
+          type: array
+          title: Intensity
+      type: object
+      required:
+      - angle
+      - intensity
+      title: ArrayPatternSchema
+      description: Light sent far away in each direction, 1 when all the antennas
+        are in phase.
+    ArrayPlaneRequest:
+      properties:
+        antennas:
+          type: integer
+          maximum: 16.0
+          minimum: 1.0
+          title: Antennas
+          default: 4
+        spacing:
+          type: number
+          maximum: 3.0
+          minimum: 0.05
+          title: Spacing
+          description: in wavelengths
+          default: 0.5
+        phase_step:
+          type: number
+          title: Phase Step
+          description: delay from one antenna to the next, towards +x, in radians
+          default: 0.0
+        z:
+          type: number
+          maximum: 1000.0
+          exclusiveMinimum: 0.0
+          title: Z
+      type: object
+      required:
+      - z
+      title: ArrayPlaneRequest
+      description: The plane at a distance z in front of the antennas.
+    ArrayPlaneResponse:
+      properties:
+        angle:
+          items:
+            type: number
+          type: array
+          title: Angle
+          description: from the z axis, in radians
+        amplitude:
+          items:
+            type: number
+          type: array
+          title: Amplitude
+          description: '|E| times the distance to the centre: 1 for an antenna alone,
+            far away'
+      type: object
+      required:
+      - angle
+      - amplitude
+      title: ArrayPlaneResponse
+      description: 'Field on the whole plane, each point given by the direction where
+        it is seen
+
+        from the centre of the antennas.'
+    ArrayRequest:
+      properties:
+        antennas:
+          type: integer
+          maximum: 16.0
+          minimum: 1.0
+          title: Antennas
+          default: 4
+        spacing:
+          type: number
+          maximum: 3.0
+          minimum: 0.05
+          title: Spacing
+          description: in wavelengths
+          default: 0.5
+        phase_step:
+          type: number
+          title: Phase Step
+          description: delay from one antenna to the next, towards +x, in radians
+          default: 0.0
+        half_width:
+          type: number
+          maximum: 10.0
+          minimum: 1.0
+          title: Half Width
+          default: 6.0
+        depth:
+          type: number
+          maximum: 20.0
+          minimum: 1.0
+          title: Depth
+          default: 16.0
+      type: object
+      title: ArrayRequest
+    ArrayResponse:
+      properties:
+        positions:
+          items:
+            type: number
+          type: array
+          title: Positions
+          description: x of each antenna
+        x:
+          items:
+            type: number
+          type: array
+          title: X
+        z:
+          items:
+            type: number
+          type: array
+          title: Z
+        field:
+          $ref: '#/components/schemas/ComplexFieldSchema'
+          description: E_y, the only component in this plane
+        pattern:
+          $ref: '#/components/schemas/ArrayPatternSchema'
+      type: object
+      required:
+      - positions
+      - x
+      - z
+      - field
+      - pattern
+      title: ArrayResponse
+    ArrayWavesRequest:
+      properties:
+        antennas:
+          type: integer
+          maximum: 16.0
+          minimum: 1.0
+          title: Antennas
+          default: 4
+        spacing:
+          type: number
+          maximum: 3.0
+          minimum: 0.05
+          title: Spacing
+          description: in wavelengths
+          default: 0.5
+        phase_step:
+          type: number
+          title: Phase Step
+          description: delay from one antenna to the next, towards +x, in radians
+          default: 0.0
+        x:
+          type: number
+          maximum: 20.0
+          minimum: -20.0
+          title: X
+        z:
+          type: number
+          maximum: 40.0
+          minimum: 0.05
+          title: Z
+      type: object
+      required:
+      - x
+      - z
+      title: ArrayWavesRequest
+      description: A point of the (x, z) plane, in front of the antennas.
     BarrierParams:
       properties:
         height:
@@ -440,6 +943,31 @@ components:
       - pressure
       - latent_heat
       title: CoexistenceResponse
+    ComplexFieldSchema:
+      properties:
+        re:
+          items:
+            items:
+              type: number
+            type: array
+          type: array
+          title: Re
+        im:
+          items:
+            items:
+              type: number
+            type: array
+          type: array
+          title: Im
+      type: object
+      required:
+      - re
+      - im
+      title: ComplexFieldSchema
+      description: 'Complex amplitude E, one row per x and one column per z.
+
+
+        The field at time t is re cos(omega t) + im sin(omega t), with omega = 2 pi.'
     ComplexMatrixSchema:
       properties:
         re:
@@ -466,6 +994,20 @@ components:
       title: ComplexMatrixSchema
       description: 'A complex square matrix, row-major: M[i][j] = re[i][j] + 1j *
         im[i][j].'
+    ComplexSchema:
+      properties:
+        re:
+          type: number
+          title: Re
+        im:
+          type: number
+          title: Im
+      type: object
+      required:
+      - re
+      - im
+      title: ComplexSchema
+      description: The oscillation re cos(omega t) + im sin(omega t).
     ComplexVectorSchema:
       properties:
         re:
@@ -487,6 +1029,111 @@ components:
       - re
       title: ComplexVectorSchema
       description: 'A complex vector: v[k] = re[k] + 1j * im[k].'
+    CrystalRequest:
+      properties:
+        side:
+          type: integer
+          maximum: 8.0
+          minimum: 1.0
+          title: Side
+          default: 5
+        centred:
+          type: boolean
+          title: Centred
+          description: a second atom at the centre of each cell
+          default: false
+        spacing:
+          type: number
+          maximum: 3.0
+          minimum: 0.2
+          title: Spacing
+          description: side a of a cell, in wavelengths
+          default: 1.2
+        incidence:
+          type: number
+          maximum: 3.141592653589793
+          minimum: -3.141592653589793
+          title: Incidence
+          default: 0.0
+        half_width:
+          type: number
+          maximum: 20.0
+          minimum: 1.0
+          title: Half Width
+          default: 15.0
+        half_depth:
+          type: number
+          maximum: 20.0
+          minimum: 1.0
+          title: Half Depth
+          default: 15.0
+      type: object
+      title: CrystalRequest
+      description: Seen on |x| <= half_width, |z| <= half_depth.
+    CrystalResponse:
+      properties:
+        positions:
+          items:
+            $ref: '#/components/schemas/PointSchema'
+          type: array
+          title: Positions
+        x:
+          items:
+            type: number
+          type: array
+          title: X
+        z:
+          items:
+            type: number
+          type: array
+          title: Z
+        field:
+          $ref: '#/components/schemas/ComplexFieldSchema'
+          description: E_y of the scattered light, without the incoming one; each
+            atom sends exp(ikr) / r
+      type: object
+      required:
+      - positions
+      - x
+      - z
+      - field
+      title: CrystalResponse
+    CrystalWavesRequest:
+      properties:
+        side:
+          type: integer
+          maximum: 8.0
+          minimum: 1.0
+          title: Side
+          default: 5
+        centred:
+          type: boolean
+          title: Centred
+          description: a second atom at the centre of each cell
+          default: false
+        spacing:
+          type: number
+          maximum: 3.0
+          minimum: 0.2
+          title: Spacing
+          description: side a of a cell, in wavelengths
+          default: 1.2
+        incidence:
+          type: number
+          maximum: 3.141592653589793
+          minimum: -3.141592653589793
+          title: Incidence
+          default: 0.0
+        direction:
+          type: number
+          maximum: 3.141592653589793
+          minimum: -3.141592653589793
+          title: Direction
+          description: where the light is received
+      type: object
+      required:
+      - direction
+      title: CrystalWavesRequest
     DiscreteEvolutionRequest:
       properties:
         hamiltonian:
@@ -638,6 +1285,32 @@ components:
       - wavefunctions
       - n_states
       title: EigenstatesResponse
+    ElementKind:
+      type: string
+      enum:
+      - polariser
+      - plate
+      title: ElementKind
+    ElementSchema:
+      properties:
+        kind:
+          $ref: '#/components/schemas/ElementKind'
+        angle:
+          type: number
+          title: Angle
+          description: of the polariser's axis or the plate's fast axis, from x towards
+            y, in radians
+        delay:
+          type: number
+          title: Delay
+          description: 'plates only: phase lag of the slow axis, in radians'
+          default: 1.5707963267948966
+      type: object
+      required:
+      - kind
+      - angle
+      title: ElementSchema
+      description: A polariser, or a birefringent plate.
     EnsembleSchema:
       properties:
         type:
@@ -1066,6 +1739,28 @@ components:
           default: 0.0
       type: object
       title: InfiniteWellParams
+    LightSchema:
+      properties:
+        x:
+          type: number
+          maximum: 1.0
+          minimum: 0.0
+          title: X
+          default: 1.0
+        y:
+          type: number
+          maximum: 1.0
+          minimum: 0.0
+          title: Y
+          default: 0.0
+        delay:
+          type: number
+          title: Delay
+          description: of E_y after E_x, in radians
+          default: 0.0
+      type: object
+      title: LightSchema
+      description: 'Light travelling along z: E_x = x and E_y = y exp(i delay).'
     LobeMeshSchema:
       properties:
         positions:
@@ -1099,6 +1794,58 @@ components:
         bytes: positions/normals are flat float32 [x,y,z,...]; indices are flat
 
         uint32 triangle vertex indices.'
+    LoopRequest:
+      properties:
+        x:
+          type: number
+          maximum: 10.0
+          minimum: -10.0
+          title: X
+          description: of its centre, in wavelengths
+        z:
+          type: number
+          maximum: 20.0
+          exclusiveMinimum: 0.0
+          title: Z
+        width:
+          type: number
+          maximum: 4.0
+          exclusiveMinimum: 0.0
+          title: Width
+          description: along z
+        height:
+          type: number
+          maximum: 4.0
+          exclusiveMinimum: 0.0
+          title: Height
+          description: along x
+      type: object
+      required:
+      - x
+      - z
+      - width
+      - height
+      title: LoopRequest
+      description: A rectangle in the (x, z) plane, near a dipole along x at the origin.
+    LoopResponse:
+      properties:
+        flux:
+          $ref: '#/components/schemas/ComplexSchema'
+          description: of B through the loop, towards y
+        potential:
+          $ref: '#/components/schemas/ComplexSchema'
+          description: circulation of A
+        electric:
+          $ref: '#/components/schemas/ComplexSchema'
+          description: circulation of E
+      type: object
+      required:
+      - flux
+      - potential
+      - electric
+      title: LoopResponse
+      description: Counterclockwise around the loop for who has z on the right and
+        x upwards.
     MeasurementRequest:
       properties:
         state:
@@ -1151,6 +1898,13 @@ components:
       required:
       - outcomes
       title: MeasurementResponse
+    Method:
+      type: string
+      enum:
+      - exact
+      - fresnel
+      - fraunhofer
+      title: Method
     OutcomeSchema:
       properties:
         value:
@@ -1192,6 +1946,78 @@ components:
         whole eigenspace and `state` the projection onto that subspace — not onto
 
         any single eigenvector.'
+    PatternSchema:
+      properties:
+        angle:
+          items:
+            type: number
+          type: array
+          title: Angle
+          description: from the z axis, in radians
+        intensity:
+          items:
+            type: number
+          type: array
+          title: Intensity
+        envelope:
+          items:
+            type: number
+          type: array
+          title: Envelope
+      type: object
+      required:
+      - angle
+      - intensity
+      - envelope
+      title: PatternSchema
+      description: 'Light sent far away in each direction, 1 being the straight-ahead
+        value.
+
+
+        `envelope` is what a single one of the slits would send.'
+    PointSchema:
+      properties:
+        x:
+          type: number
+          title: X
+        z:
+          type: number
+          title: Z
+      type: object
+      required:
+      - x
+      - z
+      title: PointSchema
+    PolarisationRequest:
+      properties:
+        light:
+          $ref: '#/components/schemas/LightSchema'
+          default:
+            x: 1.0
+            y: 0.0
+            delay: 0.0
+        elements:
+          items:
+            $ref: '#/components/schemas/ElementSchema'
+          type: array
+          maxItems: 6
+          title: Elements
+          default: []
+      type: object
+      title: PolarisationRequest
+      description: Light through elements placed one after the other.
+    PolarisationResponse:
+      properties:
+        stages:
+          items:
+            $ref: '#/components/schemas/StageSchema'
+          type: array
+          title: Stages
+          description: the incoming light, then the light behind each element
+      type: object
+      required:
+      - stages
+      title: PolarisationResponse
     PotentialSchema:
       properties:
         type:
@@ -1230,6 +2056,232 @@ components:
       - free
       - custom
       title: PotentialType
+    PropagationRequest:
+      properties:
+        slits:
+          type: integer
+          maximum: 20.0
+          minimum: 1.0
+          title: Slits
+          default: 2
+        width:
+          type: number
+          maximum: 20.0
+          minimum: 0.1
+          title: Width
+          description: of each slit
+          default: 1.0
+        spacing:
+          type: number
+          maximum: 20.0
+          exclusiveMinimum: 0.0
+          title: Spacing
+          description: centre to centre, unused for one slit
+          default: 4.0
+        method:
+          $ref: '#/components/schemas/Method'
+          default: exact
+        max_angle:
+          anyOf:
+          - type: number
+            maximum: 1.5707963267948966
+            exclusiveMinimum: 0.0
+          - type: 'null'
+          title: Max Angle
+          description: keep only the plane waves closer to the z axis than this, in
+            radians
+        half_width:
+          type: number
+          maximum: 20.0
+          minimum: 2.0
+          title: Half Width
+          default: 8.0
+        depth:
+          type: number
+          maximum: 40.0
+          minimum: 2.0
+          title: Depth
+          default: 16.0
+      type: object
+      title: PropagationRequest
+      description: 'A plane wave through identical slits, and the region behind them:
+
+        |x| <= half_width across, 0 < z <= depth along the way.'
+    PropagationResponse:
+      properties:
+        x:
+          items:
+            type: number
+          type: array
+          title: X
+        z:
+          items:
+            type: number
+          type: array
+          title: Z
+        field:
+          $ref: '#/components/schemas/ComplexFieldSchema'
+        pattern:
+          $ref: '#/components/schemas/PatternSchema'
+        spot:
+          items:
+            anyOf:
+            - type: number
+            - type: 'null'
+          type: array
+          title: Spot
+          description: for each z, width around the axis that holds 80% of the light,
+            null when it is wider than the window
+        error:
+          anyOf:
+          - items:
+              type: number
+            type: array
+          - type: 'null'
+          title: Error
+          description: for each z, largest gap in intensity with the exact field,
+            as a fraction of its brightest point; null for the exact method
+      type: object
+      required:
+      - x
+      - z
+      - field
+      - pattern
+      - spot
+      - error
+      title: PropagationResponse
+    RadiationPatternSchema:
+      properties:
+        angle:
+          items:
+            type: number
+          type: array
+          title: Angle
+          description: from the z axis, in radians
+        exact:
+          items:
+            type: number
+          type: array
+          title: Exact
+        dipole:
+          items:
+            type: number
+          type: array
+          title: Dipole
+          description: the same source taken as a single dipole
+      type: object
+      required:
+      - angle
+      - exact
+      - dipole
+      title: RadiationPatternSchema
+      description: Light sent in each direction, 1 being the most a dipole sends.
+    RadiationProfileSchema:
+      properties:
+        r:
+          items:
+            type: number
+          type: array
+          title: R
+        electric:
+          items:
+            type: number
+          type: array
+          title: Electric
+        magnetic:
+          items:
+            type: number
+          type: array
+          title: Magnetic
+      type: object
+      required:
+      - r
+      - electric
+      - magnetic
+      title: RadiationProfileSchema
+      description: Amplitude of both fields on the z axis, closer to the source than
+        the maps go.
+    RadiationRequest:
+      properties:
+        length:
+          type: number
+          maximum: 3.0
+          minimum: 0.0
+          title: Length
+          description: in wavelengths
+          default: 0.0
+        half_width:
+          type: number
+          maximum: 10.0
+          minimum: 1.0
+          title: Half Width
+          default: 5.0
+        depth:
+          type: number
+          maximum: 16.0
+          minimum: 1.0
+          title: Depth
+          default: 8.0
+      type: object
+      title: RadiationRequest
+      description: 'A wire along x with the same current everywhere, or a dipole when
+        `length` is 0.
+
+
+        It is centred on the origin and seen in the half plane z >= 0. The field is
+
+        exp(ikr) / r far away on the z axis, whatever the length.'
+    RadiationResponse:
+      properties:
+        x:
+          items:
+            type: number
+          type: array
+          title: X
+        z:
+          items:
+            type: number
+          type: array
+          title: Z
+        potential:
+          $ref: '#/components/schemas/ComplexFieldSchema'
+          description: omega A_x, of the same size as E far away
+        electric_x:
+          $ref: '#/components/schemas/ComplexFieldSchema'
+        electric_z:
+          $ref: '#/components/schemas/ComplexFieldSchema'
+        magnetic:
+          $ref: '#/components/schemas/ComplexFieldSchema'
+          description: B_y
+        gap:
+          items:
+            items:
+              type: number
+            type: array
+          type: array
+          title: Gap
+          description: 'part of E that a plane wave moving away from the source, with
+            the same B, would not have: |E - B x u| / |E|'
+        ahead:
+          $ref: '#/components/schemas/RadiationProfileSchema'
+        pattern:
+          $ref: '#/components/schemas/RadiationPatternSchema'
+      type: object
+      required:
+      - x
+      - z
+      - potential
+      - electric_x
+      - electric_z
+      - magnetic
+      - gap
+      - ahead
+      - pattern
+      title: RadiationResponse
+      description: 'The fields in the plane that contains the wire, where A and E
+        have no y
+
+        component and B has no other. They are infinite on the wire, and 0 here.'
     SeparableStateRequest:
       properties:
         grid:
@@ -1365,6 +2417,18 @@ components:
         proportional to nx + ny instead of nx * ny; the client reconstructs the
 
         field with an outer product.'
+    SeparateWavesResponse:
+      properties:
+        waves:
+          items:
+            $ref: '#/components/schemas/ComplexSchema'
+          type: array
+          title: Waves
+          description: what each source sends there, to be added
+      type: object
+      required:
+      - waves
+      title: SeparateWavesResponse
     SingleAtomStateRequest:
       properties:
         grid:
@@ -1432,6 +2496,33 @@ components:
       - l
       - m
       title: SingleAtomStateResponse
+    StageSchema:
+      properties:
+        x:
+          $ref: '#/components/schemas/ComplexSchema'
+        y:
+          $ref: '#/components/schemas/ComplexSchema'
+        intensity:
+          type: number
+          title: Intensity
+          description: '|E_x|^2 + |E_y|^2'
+        left:
+          type: number
+          title: Left
+          description: intensity of its left circular part, counterclockwise for who
+            receives it
+        right:
+          type: number
+          title: Right
+      type: object
+      required:
+      - x
+      - y
+      - intensity
+      - left
+      - right
+      title: StageSchema
+      description: The light between two elements.
     StepParams:
       properties:
         height:
@@ -1444,6 +2535,53 @@ components:
           default: 0.0
       type: object
       title: StepParams
+    StructureRequest:
+      properties:
+        side:
+          type: integer
+          maximum: 8.0
+          minimum: 1.0
+          title: Side
+          default: 5
+        centred:
+          type: boolean
+          title: Centred
+          description: a second atom at the centre of each cell
+          default: false
+        extent:
+          type: number
+          maximum: 6.0
+          minimum: 0.5
+          title: Extent
+          description: of q, in units of 2 pi / a
+          default: 4.0
+      type: object
+      title: StructureRequest
+    StructureResponse:
+      properties:
+        q:
+          items:
+            type: number
+          type: array
+          title: Q
+          description: components q_x and q_z, in units of 2 pi / a
+        intensity:
+          items:
+            items:
+              type: number
+            type: array
+          type: array
+          title: Intensity
+          description: one row per q_x and one column per q_z
+      type: object
+      required:
+      - q
+      - intensity
+      title: StructureResponse
+      description: 'Light received when q = k_d - k_i, k_i and k_d being the wave
+        vectors of the
+
+        incoming wave and of the one received. It is 1 when all the atoms are in phase.'
     SystemSchema:
       properties:
         type:
@@ -1774,6 +2912,30 @@ components:
       - msg
       - type
       title: ValidationError
+    WaveSchema:
+      properties:
+        angle:
+          type: number
+          maximum: 3.141592653589793
+          minimum: -3.141592653589793
+          title: Angle
+          description: from the z axis, in radians
+        amplitude:
+          type: number
+          maximum: 10.0
+          minimum: 0.0
+          title: Amplitude
+          default: 1.0
+        phase:
+          type: number
+          title: Phase
+          description: at the origin, in radians
+          default: 0.0
+      type: object
+      required:
+      - angle
+      title: WaveSchema
+      description: 'One plane wave: amplitude * exp(i(k.r + phase)).'
     WavepacketSchema:
       properties:
         x0:
@@ -1794,3 +2956,50 @@ components:
           default: 1.0
       type: object
       title: WavepacketSchema
+    WavesRequest:
+      properties:
+        waves:
+          items:
+            $ref: '#/components/schemas/WaveSchema'
+          type: array
+          maxItems: 8
+          minItems: 1
+          title: Waves
+        half_width:
+          type: number
+          maximum: 20.0
+          minimum: 1.0
+          title: Half Width
+          default: 5.0
+        depth:
+          type: number
+          maximum: 40.0
+          minimum: 1.0
+          title: Depth
+          default: 10.0
+      type: object
+      required:
+      - waves
+      title: WavesRequest
+      description: Plane waves of wavelength 1 added on |x| <= half_width, 0 <= z
+        <= depth.
+    WavesResponse:
+      properties:
+        x:
+          items:
+            type: number
+          type: array
+          title: X
+        z:
+          items:
+            type: number
+          type: array
+          title: Z
+        field:
+          $ref: '#/components/schemas/ComplexFieldSchema'
+      type: object
+      required:
+      - x
+      - z
+      - field
+      title: WavesResponse
