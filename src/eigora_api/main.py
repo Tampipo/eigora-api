@@ -11,8 +11,9 @@ from importlib.metadata import PackageNotFoundError, version
 
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.middleware.gzip import GZipMiddleware
 
-from eigora_api.routers import qm, statphys
+from eigora_api.routers import em, qm, statphys
 
 try:
     __version__ = version("eigora-api")
@@ -47,8 +48,12 @@ def create_app() -> FastAPI:
         allow_headers=["*"],
     )
 
+    # A field map is about 1 MB of JSON, five times less once compressed.
+    app.add_middleware(GZipMiddleware, minimum_size=1000, compresslevel=5)
+
     app.include_router(qm.router, prefix="/v1")
     app.include_router(statphys.router, prefix="/v1")
+    app.include_router(em.router, prefix="/v1")
 
     return app
 

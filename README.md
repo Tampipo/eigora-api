@@ -22,8 +22,9 @@ src/eigora_api/
   routers/
     qm.py              # /v1/qm/eigenstates, /v1/qm/separable-state,
                        # /v1/qm/single-atom-state (POST), /v1/qm/evolve (WebSocket)
+    em.py              # /v1/em/propagation
   schemas/
-    qm.py              # Pydantic request/response models
+    qm.py, em.py       # Pydantic request/response models
   utils/
     potentials.py      # Maps PotentialSchema → eigora.qm Potential objects
 ```
@@ -142,6 +143,43 @@ box starts at n=1, an oscillator at n=0) and come back in `label`.
   "is_exact": true
 }
 ```
+
+---
+
+### `POST /v1/em/propagation`
+
+Sends a plane wave through identical slits and returns the field behind them, on
+|x| <= `half_width` and 0 < z <= `depth`. Lengths are in wavelengths and c = 1.
+
+**Request** (these are the defaults):
+
+```json
+{
+  "slits": 2, "width": 1, "spacing": 4,
+  "method": "exact",
+  "half_width": 8, "depth": 16
+}
+```
+
+`method` is `exact`, `fresnel` or `fraunhofer`: the same points, so that the
+approximations can be compared with the exact field.
+
+**Response:** one complex amplitude, not a series of frames. The field at time t
+is `re * cos(omega t) + im * sin(omega t)` with omega = 2 pi, the time-averaged
+intensity is proportional to `re^2 + im^2`, and what a screen at any z shows is
+one column of the map.
+
+```json
+{
+  "x": [...], "z": [...],
+  "field": { "re": [[...]], "im": [[...]] },
+  "pattern": { "angle": [...], "intensity": [...], "envelope": [...] }
+}
+```
+
+`field` has one row per x and one column per z. `pattern` is the light sent far
+away in each direction (radians from the z axis), 1 being straight ahead;
+`envelope` is what a single slit would send. It does not depend on `method`.
 
 ---
 
